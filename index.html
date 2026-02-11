@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Prompt Engineer - MH Academy</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;600;700&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Hind Siliguri', sans-serif;
+            background-color: #050505;
+            color: #e2e8f0;
+            user-select: none;
+        }
+        
+        /* Terminal / Code Font for Prompts */
+        .code-font {
+            font-family: 'Fira Code', monospace;
+        }
+
+        /* Neon Glow Effects */
+        .neon-border {
+            box-shadow: 0 0 10px rgba(34, 197, 94, 0.3);
+            border: 1px solid rgba(34, 197, 94, 0.5);
+        }
+        
+        .keyword-chip {
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .keyword-chip:active {
+            transform: scale(0.95);
+        }
+
+        /* Loading Scanline Animation */
+        .scanline {
+            width: 100%;
+            height: 2px;
+            background: #22c55e;
+            position: absolute;
+            top: 0;
+            left: 0;
+            animation: scan 2s linear infinite;
+            opacity: 0.5;
+        }
+        @keyframes scan {
+            0% { top: 0%; }
+            100% { top: 100%; }
+        }
+
+        .image-container {
+            position: relative;
+            overflow: hidden;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col" oncontextmenu="return false;">
+
+    <header class="bg-gray-900 border-b border-gray-800 p-4 sticky top-0 z-50">
+        <div class="max-w-4xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <div class="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
+                <h1 class="text-xl font-bold text-green-400 tracking-wider">PROMPT_ENGINEER</h1>
+            </div>
+            <div class="text-right">
+                <span class="text-xs text-gray-500 block">LEVEL</span>
+                <span id="level-indicator" class="text-lg font-bold text-white">1 / 5</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow p-4 max-w-3xl mx-auto w-full flex flex-col items-center">
+        
+        <div class="w-full aspect-video bg-gray-800 rounded-lg mb-6 image-container neon-border relative group">
+            <img id="ai-image" src="" alt="AI Generated" class="w-full h-full object-cover opacity-90 transition-opacity duration-500">
+            <div class="scanline hidden" id="scanner"></div>
+            
+            <div class="absolute bottom-2 right-2 bg-black/70 px-2 py-1 text-[10px] text-green-400 code-font rounded">
+                Model: Midjourney_v6
+            </div>
+        </div>
+
+        <div class="w-full bg-gray-900 p-4 rounded-lg border border-gray-800 mb-6">
+            <p class="text-xs text-gray-400 mb-2 uppercase tracking-widest">Construct the Prompt:</p>
+            
+            <div id="prompt-slots" class="flex flex-wrap gap-2 min-h-[50px] items-center p-2 bg-black rounded border border-gray-700 border-dashed">
+                <span class="text-gray-600 text-sm italic w-full text-center" id="placeholder-text">নিচে থেকে কিওয়ার্ড সিলেক্ট করুন...</span>
+            </div>
+        </div>
+
+        <div class="w-full">
+            <p class="text-xs text-gray-400 mb-2 uppercase tracking-widest">Available Keywords:</p>
+            <div id="keyword-bank" class="flex flex-wrap gap-3 justify-center">
+                </div>
+        </div>
+
+        <button id="generate-btn" onclick="checkPrompt()" class="mt-8 w-full md:w-auto bg-green-600 hover:bg-green-700 text-black font-bold py-3 px-12 rounded flex items-center justify-center gap-2 transition-all opacity-50 cursor-not-allowed" disabled>
+            <span>GENERATE</span>
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+        </button>
+        
+        <div id="feedback" class="mt-4 text-center h-6 text-sm font-mono text-red-400 opacity-0">Error: Incorrect parameters.</div>
+
+    </main>
+
+    <footer class="mt-auto p-6 text-center text-gray-600 border-t border-gray-900 bg-black">
+        <p class="text-xs font-mono">SYSTEM_ID: MH_ACADEMY_V2.0</p>
+        <p class="text-[10px] mt-1 text-gray-700">Developed by Monjurul Haque | Lecturer (Economics)</p>
+    </footer>
+
+    <script>
+        // --- 1. Game Database ---
+        // We simulate AI generation by using static images that look like specific styles
+        const levels = [
+            {
+                id: 1,
+                image: "https://images.unsplash.com/photo-1535868463750-c78d9543614f?q=80&w=1000&auto=format&fit=crop", // Cyberpunk City
+                correct: ["Cyberpunk City", "Neon Lights", "Futuristic Style"],
+                distractors: ["Village", "Sunny Day", "Oil Painting", "Forest", "Pencil Sketch"]
+            },
+            {
+                id: 2,
+                image: "https://images.unsplash.com/photo-1570051008600-b34baa49e751?q=80&w=1000&auto=format&fit=crop", // Cat Portrait
+                correct: ["Cute Cat", "Studio Lighting", "Realistic 8k"],
+                distractors: ["Dog", "Robot", "Cartoon", "Underwater", "Pixel Art"]
+            },
+            {
+                id: 3,
+                image: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=1000&auto=format&fit=crop", // Astronaut
+                correct: ["Astronaut", "In Deep Space", "Cinematic"],
+                distractors: ["Farmer", "Green Field", "Watercolor", "Office", "Black & White"]
+            },
+            {
+                id: 4,
+                image: "https://images.unsplash.com/photo-1620641788421-7a1c342ea42e?q=80&w=1000&auto=format&fit=crop", // Abstract 3D
+                correct: ["Abstract Shapes", "Purple Gradient", "3D Render"],
+                distractors: ["Portrait", "City Street", "Sketch", "Nature", "Vintage Photo"]
+            },
+            {
+                id: 5,
+                image: "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?q=80&w=1000&auto=format&fit=crop", // Nature Fog
+                correct: ["Misty Forest", "Morning Light", "Nature Photography"],
+                distractors: ["Desert", "Night Time", "Cyberpunk", "Indoor", "Vector Art"]
+            }
+        ];
+
+        let currentLevelIndex = 0;
+        let selectedKeywords = [];
+        let currentLevelData = null;
+
+        // --- 2. Core Functions ---
+
+        function initGame() {
+            loadLevel(currentLevelIndex);
+        }
+
+        function loadLevel(index) {
+            if (index >= levels.length) {
+                gameComplete();
+                return;
+            }
+
+            currentLevelData = levels[index];
+            selectedKeywords = [];
+            
+            // UI Updates
+            document.getElementById('level-indicator').innerText = `${index + 1} / ${levels.length}`;
+            document.getElementById('ai-image').src = currentLevelData.image;
+            document.getElementById('feedback').style.opacity = '0';
+            updatePromptDisplay();
+
+            // Prepare Keywords (Mix correct + distractors)
+            const allKeywords = [...currentLevelData.correct, ...currentLevelData.distractors];
+            // Shuffle
+            allKeywords.sort(() => Math.random() - 0.5);
+            
+            renderKeywords(allKeywords);
+            toggleButton(false);
+        }
+
+        function renderKeywords(keywords) {
+            const bank = document.getElementById('keyword-bank');
+            bank.innerHTML = '';
+            
+            keywords.forEach(word => {
+                const chip = document.createElement('div');
+                chip.className = "keyword-chip bg-gray-800 text-gray-300 px-3 py-2 rounded text-sm border border-gray-700 hover:border-green-500 hover:text-white";
+                chip.innerText = word;
+                chip.onclick = () => selectKeyword(word, chip);
+                bank.appendChild(chip);
+            });
+        }
+
+        function selectKeyword(word, element) {
+            // Move word to selected list
+            if (selectedKeywords.length < 3) {
+                selectedKeywords.push(word);
+                element.style.display = 'none'; // Hide from bank
+                updatePromptDisplay();
+                
+                if(selectedKeywords.length === 3) toggleButton(true);
+            }
+        }
+
+        function deselectKeyword(word) {
+            // Remove from selected
+            selectedKeywords = selectedKeywords.filter(w => w !== word);
+            
+            // Show back in bank (Find the element and unhide it)
+            const bankChips = document.getElementById('keyword-bank').children;
+            for (let chip of bankChips) {
+                if (chip.innerText === word) {
+                    chip.style.display = 'block';
+                }
+            }
+            
+            updatePromptDisplay();
+            toggleButton(false);
+        }
+
+        function updatePromptDisplay() {
+            const container = document.getElementById('prompt-slots');
+            container.innerHTML = '';
+
+            if (selectedKeywords.length === 0) {
+                container.innerHTML = '<span class="text-gray-600 text-sm italic w-full text-center">নিচে থেকে কিওয়ার্ড সিলেক্ট করুন...</span>';
+                return;
+            }
+
+            // Prefix
+            const prefix = document.createElement('span');
+            prefix.className = "text-green-600 font-mono mr-2">/imagine prompt:</span>";
+            container.appendChild(prefix);
+
+            selectedKeywords.forEach(word => {
+                const chip = document.createElement('div');
+                chip.className = "bg-green-900 text-green-100 px-2 py-1 rounded text-sm flex items-center gap-2 cursor-pointer border border-green-700";
+                chip.innerHTML = `${word} <span class="text-xs opacity-50">✕</span>`;
+                chip.onclick = () => deselectKeyword(word);
+                container.appendChild(chip);
+            });
+        }
+
+        function toggleButton(enable) {
+            const btn = document.getElementById('generate-btn');
+            if (enable) {
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                btn.classList.add('animate-pulse'); // Hint to click
+            } else {
+                btn.disabled = true;
+                btn.classList.add('opacity-50', 'cursor-not-allowed');
+                btn.classList.remove('animate-pulse');
+            }
+        }
+
+        // --- 3. Validation Logic ---
+
+        function checkPrompt() {
+            const btn = document.getElementById('generate-btn');
+            const scanner = document.getElementById('scanner');
+            const feedback = document.getElementById('feedback');
+
+            // Animation State
+            btn.innerHTML = 'PROCESSING...';
+            scanner.classList.remove('hidden'); // Show scanline
+            
+            setTimeout(() => {
+                // Check Logic: Does selectedKeywords contain ALL correct keywords?
+                // Note: Order doesn't strictly matter in this simplified game, but usually prompt order matters.
+                // We will check if the SET matches.
+                
+                const isCorrect = currentLevelData.correct.every(val => selectedKeywords.includes(val));
+
+                if (isCorrect) {
+                    feedback.innerText = "SUCCESS: Image Generation Matches!";
+                    feedback.className = "mt-4 text-center h-6 text-sm font-mono text-green-400";
+                    feedback.style.opacity = '1';
+                    
+                    setTimeout(() => {
+                        currentLevelIndex++;
+                        scanner.classList.add('hidden');
+                        btn.innerHTML = `<span>GENERATE</span> <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>`;
+                        loadLevel(currentLevelIndex);
+                    }, 1500);
+
+                } else {
+                    feedback.innerText = "ERROR: Prompt parameters do not match image style.";
+                    feedback.className = "mt-4 text-center h-6 text-sm font-mono text-red-500 font-bold";
+                    feedback.style.opacity = '1';
+                    scanner.classList.add('hidden');
+                    btn.innerHTML = "RETRY";
+                    
+                    // Reset button after delay
+                    setTimeout(() => {
+                        btn.innerHTML = `<span>GENERATE</span> <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>`;
+                    }, 1000);
+                }
+            }, 1000); // Fake processing delay
+        }
+
+        function gameComplete() {
+            document.querySelector('main').innerHTML = `
+                <div class="text-center mt-20">
+                    <h2 class="text-4xl font-bold text-green-500 mb-4">SYSTEM HACKED!</h2>
+                    <p class="text-gray-300 mb-8">অভিনন্দন! আপনি এখন একজন জুনিয়র প্রম্পট ইঞ্জিনিয়ার।</p>
+                    <button onclick="location.reload()" class="bg-gray-800 text-white px-6 py-3 rounded border border-green-500 hover:bg-gray-700">RESTART SYSTEM</button>
+                </div>
+            `;
+        }
+
+        // --- 4. Protection ---
+        document.onkeydown = function(e) {
+            if(e.keyCode == 123) return false;
+            if(e.ctrlKey && e.shiftKey && e.keyCode == 'I'.charCodeAt(0)) return false;
+        }
+
+        // Start
+        initGame();
+
+    </script>
+</body>
+</html>
